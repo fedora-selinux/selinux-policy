@@ -188,6 +188,11 @@ systemd_unit_file(systemd_socket_proxyd_unit_file_t)
 
 systemd_domain_template(systemd_ssh_issue)
 
+systemd_domain_template(systemd_keyring_setup)
+
+type systemd_keyring_setup_var_run_t;
+files_pid_file(systemd_keyring_setup_var_run_t)
+
 systemd_domain_template(systemd_timedated)
 typeattribute systemd_timedated_t systemd_domain;
 typealias systemd_timedated_t alias gnomeclock_t;
@@ -2142,6 +2147,42 @@ fs_manage_bpf_files(systemd_nsresourced_t)
 
 init_named_pid_filetrans(systemd_nsresourced_t, systemd_nsresourced_runtime_t, dir, "nsresource")
 init_named_pid_filetrans(systemd_nsresourced_t, systemd_nsresourced_runtime_t, file, "io.systemd.NamespaceResource")
+
+########################################
+#
+# systemd_keyring_setup local policy
+#
+
+# keys enrolled by the service, and keyrings created when it loads a module
+allow systemd_keyring_setup_t self:key manage_key_perms;
+
+# certificates from credentials are placed in /run/voa
+manage_dirs_pattern(systemd_keyring_setup_t, systemd_keyring_setup_var_run_t, systemd_keyring_setup_var_run_t)
+manage_files_pattern(systemd_keyring_setup_t, systemd_keyring_setup_var_run_t, systemd_keyring_setup_var_run_t)
+
+kernel_dgram_send(systemd_keyring_setup_t)
+# load dm_verity to make the .dm-verity keyring appear
+kernel_load_module(systemd_keyring_setup_t)
+# enroll certificates into the .dm-verity, .fs-verity and .bpf kernel
+# keyrings and then seal them
+kernel_rw_key(systemd_keyring_setup_t)
+kernel_setattr_key(systemd_keyring_setup_t)
+
+dev_read_sysfs(systemd_keyring_setup_t)
+
+# credentials in /run/credentials/systemd-keyring-setup.service
+files_list_pids(systemd_keyring_setup_t)
+files_map_kernel_modules(systemd_keyring_setup_t)
+files_read_kernel_modules(systemd_keyring_setup_t)
+
+# reading /proc/keys to find the keyrings checks view on every key
+init_dontaudit_view_key(systemd_keyring_setup_t)
+init_read_pid_files(systemd_keyring_setup_t)
+
+miscfiles_read_generic_certs(systemd_keyring_setup_t)
+
+modutils_read_module_config(systemd_keyring_setup_t)
+modutils_read_module_deps_files(systemd_keyring_setup_t)
 
 ########################################
 #
