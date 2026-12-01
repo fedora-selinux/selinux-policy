@@ -1,0 +1,92 @@
+policy_module(clockbound, 1.0.0)
+
+########################################
+#
+# Declarations
+#
+
+type clockbound_t;
+type clockbound_exec_t;
+init_daemon_domain(clockbound_t, clockbound_exec_t)
+
+type clockbound_unit_file_t;
+systemd_unit_file(clockbound_unit_file_t)
+
+type clockbound_var_log_t;
+logging_log_file(clockbound_var_log_t)
+
+type clockbound_var_run_t;
+files_pid_file(clockbound_var_run_t)
+
+# The base policy leaves /dev/vmclock0 as generic device_t; a dedicated
+# type avoids granting the daemon and its clients every unlabeled device.
+type clockbound_vmclock_device_t;
+dev_node(clockbound_vmclock_device_t)
+
+########################################
+#
+# clockbound local policy
+#
+
+allow clockbound_t self:capability sys_time;
+allow clockbound_t self:process { getsched setsched signal_perms };
+allow clockbound_t self:fifo_file rw_fifo_file_perms;
+# Also granted by sysnet_dns_name_resolve; stated here for readability, since
+# the metadata-service connection below needs it.
+allow clockbound_t self:tcp_socket create_socket_perms;
+allow clockbound_t self:udp_socket create_socket_perms;
+allow clockbound_t self:unix_stream_socket create_stream_socket_perms;
+
+# Logs are opened for append and rotated by logrotate, so the daemon cannot
+# rewrite or delete what it has already logged. The log directory may be a
+# symlink to storage labeled for these logs.
+create_dirs_pattern(clockbound_t, clockbound_var_log_t, clockbound_var_log_t)
+create_files_pattern(clockbound_t, clockbound_var_log_t, clockbound_var_log_t)
+append_files_pattern(clockbound_t, clockbound_var_log_t, clockbound_var_log_t)
+read_lnk_files_pattern(clockbound_t, clockbound_var_log_t, clockbound_var_log_t)
+
+# The shared memory segments are rewritten in place, never removed or renamed.
+create_dirs_pattern(clockbound_t, clockbound_var_run_t, clockbound_var_run_t)
+create_files_pattern(clockbound_t, clockbound_var_run_t, clockbound_var_run_t)
+rw_files_pattern(clockbound_t, clockbound_var_run_t, clockbound_var_run_t)
+allow clockbound_t clockbound_var_run_t:file map;
+
+allow clockbound_t clockbound_vmclock_device_t:chr_file { read_chr_file_perms map };
+
+clock_read_adjtime(clockbound_t)
+
+corenet_sendrecv_ntp_client_packets(clockbound_t)
+# On EC2 the AWS partition, which picks the default source, is read from the
+# instance metadata service over HTTP; SELinux cannot narrow this to it.
+corenet_tcp_connect_http_port(clockbound_t)
+corenet_udp_bind_generic_node(clockbound_t)
+corenet_udp_sendrecv_generic_if(clockbound_t)
+corenet_udp_sendrecv_generic_node(clockbound_t)
+corenet_udp_sendrecv_ntp_port(clockbound_t)
+
+dev_list_all_dev_nodes(clockbound_t)
+# The PHC is read with an ioctl and never written; writes to clock devices
+# would also reach /dev/rtc*, which the daemon has no reason to touch.
+dev_mmap_read_realtime_clock(clockbound_t)
+# PHC discovery walks /sys/class/net and /sys/bus/pci.
+dev_read_sysfs(clockbound_t)
+
+files_pid_filetrans(clockbound_t, clockbound_var_run_t, { dir file })
+
+kernel_read_network_state(clockbound_t)
+kernel_read_system_state(clockbound_t)
+
+# The daemon may create its own /var/log/clockbound; other locations are
+# labeled by the administrator rather than created anywhere under /var/log.
+logging_log_filetrans(clockbound_t, clockbound_var_log_t, dir, "clockbound")
+logging_send_syslog_msg(clockbound_t)
+
+miscfiles_read_localization(clockbound_t)
+
+# Sources may be DNS names resolved through getaddrinfo.
+sysnet_dns_name_resolve(clockbound_t)
+
+# systemd re-owns LogsDirectory= and RuntimeDirectory= trees for User= when
+# the top directory has the wrong owner, as after a root-run install; the
+# base policy lets init_t change only the directories, not the files.
+allow init_t { clockbound_var_log_t clockbound_var_run_t }:file setattr_file_perms;

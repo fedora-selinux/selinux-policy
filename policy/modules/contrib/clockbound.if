@@ -1,0 +1,173 @@
+## <summary>ClockBound clock error bound daemon.</summary>
+## <desc>
+##	<p>
+##	ClockBound synchronizes the system clock and publishes a bound on
+##	its error in shared memory, for applications that need ordered
+##	timestamps.
+##	</p>
+## </desc>
+
+########################################
+## <summary>
+##	Execute clockbound in the clockbound domain.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed to transition.
+##	</summary>
+## </param>
+#
+interface(`clockbound_domtrans',`
+	gen_require(`
+		type clockbound_t, clockbound_exec_t;
+	')
+
+	corecmd_search_bin($1)
+	domtrans_pattern($1, clockbound_exec_t, clockbound_t)
+')
+
+########################################
+## <summary>
+##	Start, stop and query the clockbound service.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`clockbound_systemctl',`
+	gen_require(`
+		type clockbound_t, clockbound_unit_file_t;
+	')
+
+	systemd_exec_systemctl($1)
+	init_reload_services($1)
+	allow $1 clockbound_unit_file_t:file read_file_perms;
+	allow $1 clockbound_unit_file_t:service manage_service_perms;
+
+	ps_process_pattern($1, clockbound_t)
+')
+
+########################################
+## <summary>
+##	Read clockbound log files, including rotated ones.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`clockbound_read_log',`
+	gen_require(`
+		type clockbound_var_log_t;
+	')
+
+	logging_search_logs($1)
+	allow $1 clockbound_var_log_t:dir list_dir_perms;
+	read_files_pattern($1, clockbound_var_log_t, clockbound_var_log_t)
+	read_lnk_files_pattern($1, clockbound_var_log_t, clockbound_var_log_t)
+')
+
+########################################
+## <summary>
+##	Watch clockbound log files and their directory with inotify,
+##	for readers that follow the logs across rotation.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`clockbound_watch_log',`
+	gen_require(`
+		type clockbound_var_log_t;
+	')
+
+	allow $1 clockbound_var_log_t:dir { watch watch_reads };
+	allow $1 clockbound_var_log_t:file { watch watch_reads };
+')
+
+########################################
+## <summary>
+##	Read and memory map the clockbound shared memory segments,
+##	for client libraries embedded in other confined domains.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`clockbound_mmap_read_pid_files',`
+	gen_require(`
+		type clockbound_var_run_t;
+	')
+
+	files_search_pids($1)
+	read_files_pattern($1, clockbound_var_run_t, clockbound_var_run_t)
+	allow $1 clockbound_var_run_t:file map;
+')
+
+########################################
+## <summary>
+##	Read and memory map the VMClock device, for clients that read
+##	it directly alongside the clockbound shared memory.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`clockbound_mmap_read_vmclock',`
+	gen_require(`
+		type clockbound_vmclock_device_t;
+	')
+
+	dev_list_all_dev_nodes($1)
+	allow $1 clockbound_vmclock_device_t:chr_file { read_chr_file_perms map };
+')
+
+########################################
+## <summary>
+##	All of the rules required to
+##	administrate a clockbound environment.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+## <param name="role">
+##	<summary>
+##	Role allowed access.
+##	</summary>
+## </param>
+## <rolecap/>
+#
+interface(`clockbound_admin',`
+	gen_require(`
+		type clockbound_t, clockbound_unit_file_t;
+		type clockbound_var_log_t, clockbound_var_run_t;
+	')
+
+	allow $1 clockbound_t:process signal_perms;
+	ps_process_pattern($1, clockbound_t)
+
+	tunable_policy(`deny_ptrace',`',`
+		allow $1 clockbound_t:process ptrace;
+	')
+
+	logging_list_logs($1)
+	admin_pattern($1, clockbound_var_log_t)
+
+	files_list_pids($1)
+	admin_pattern($1, clockbound_var_run_t)
+
+	admin_pattern($1, clockbound_unit_file_t)
+	clockbound_systemctl($1)
+	allow $1 clockbound_unit_file_t:service all_service_perms;
+')
