@@ -1211,6 +1211,8 @@ systemd_read_efivarfs(systemd_hwdb_t)
 allow systemd_gpt_generator_t self:capability sys_rawio;
 allow systemd_gpt_generator_t self:netlink_kobject_uevent_socket create_socket_perms;
 
+kernel_read_sysctl(systemd_gpt_generator_t)
+
 dev_read_sysfs(systemd_gpt_generator_t)
 dev_write_kmsg(systemd_gpt_generator_t)
 dev_read_rand(systemd_gpt_generator_t)
@@ -1220,6 +1222,8 @@ files_list_home(systemd_gpt_generator_t)
 files_list_tmp(systemd_gpt_generator_t)
 files_list_usr(systemd_gpt_generator_t)
 files_list_var(systemd_gpt_generator_t)
+files_read_non_security_files(systemd_gpt_generator_t)
+files_map_non_security_files(systemd_gpt_generator_t)
 
 fstools_exec(systemd_gpt_generator_t)
 
@@ -1254,8 +1258,19 @@ sysnet_manage_config_dirs(systemd_network_generator_t)
 allow systemd_ssh_generator_t self:vsock_socket create;
 allow systemd_ssh_generator_t self:process setfscreate;
 
+manage_dirs_pattern(systemd_ssh_generator_t, systemd_unit_file_t, systemd_unit_file_t)
+allow systemd_ssh_generator_t systemd_unit_file_t:file manage_file_perms;
+allow systemd_ssh_generator_t systemd_unit_file_t:lnk_file create_file_perms;
+
+kernel_read_sysctl(systemd_ssh_generator_t)
+kernel_request_load_module(systemd_ssh_generator_t)
+
 dev_read_sysfs(systemd_ssh_generator_t)
 dev_read_vsock(systemd_ssh_generator_t)
+dev_write_kmsg(systemd_ssh_generator_t)
+
+files_read_non_security_files(systemd_ssh_generator_t)
+files_map_non_security_files(systemd_ssh_generator_t)
 
 optional_policy(`
 	ssh_domtrans(systemd_ssh_generator_t)
