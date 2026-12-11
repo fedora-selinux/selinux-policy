@@ -96,6 +96,85 @@ interface(`cloudform_init_write_tmp',`
 	write_files_pattern($1, cloud_init_tmp_t, cloud_init_tmp_t)
 ')
 
+########################################
+## <summary>
+##	Create cloud-init runtime directory
+##	with the correct type.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`cloudform_init_pid_filetrans',`
+	gen_require(`
+		type cloud_init_var_run_t;
+	')
+
+	files_pid_filetrans($1, cloud_init_var_run_t, dir, "cloud-init")
+')
+
+########################################
+## <summary>
+##	Read cloud-init runtime files.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`cloudform_init_read_pid_files',`
+	gen_require(`
+		type cloud_init_var_run_t;
+	')
+
+	files_search_pids($1)
+	list_dirs_pattern($1, cloud_init_var_run_t, cloud_init_var_run_t)
+	read_files_pattern($1, cloud_init_var_run_t, cloud_init_var_run_t)
+')
+
+########################################
+## <summary>
+##	Create, read, write, and delete
+##	cloud-init runtime named pipes.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`cloudform_init_manage_pid_pipes',`
+	gen_require(`
+		type cloud_init_var_run_t;
+	')
+
+	files_search_pids($1)
+	manage_fifo_files_pattern($1, cloud_init_var_run_t, cloud_init_var_run_t)
+')
+
+########################################
+## <summary>
+##	Connect to cloud-init over its
+##	runtime unix domain sockets.
+## </summary>
+## <param name="domain">
+##	<summary>
+##	Domain allowed access.
+##	</summary>
+## </param>
+#
+interface(`cloudform_init_stream_connect',`
+	gen_require(`
+		type cloud_init_t, cloud_init_var_run_t;
+	')
+
+	files_search_pids($1)
+	stream_connect_pattern($1, cloud_init_var_run_t, cloud_init_var_run_t, cloud_init_t)
+')
+
 ######################################
 ## <summary>
 ##	Execute mongod in the caller domain.
