@@ -342,6 +342,8 @@ files_pid_file(systemd_oomd_var_run_t)
 systemd_domain_template(systemd_pcrextend)
 systemd_domain_template(systemd_pcrlock)
 
+systemd_domain_template(systemd_bless_boot)
+
 # /run/varlink{,/registry}
 type systemd_varlink_t;
 files_pid_file(systemd_varlink_t)
@@ -2208,6 +2210,36 @@ optional_policy(`
 ')
 
 permissive systemd_pcrlock_t;
+
+########################################
+#
+# systemd_bless_boot local policy
+#
+
+kernel_dgram_send(systemd_bless_boot_t)
+
+dev_read_sysfs(systemd_bless_boot_t)
+
+files_search_boot(systemd_bless_boot_t)
+
+# Boot loader entries on the ESP/XBOOTLDR are renamed to drop the boot counter
+fs_getattr_dos_fs(systemd_bless_boot_t)
+fs_getattr_xattr_fs(systemd_bless_boot_t)
+fs_read_efivarfs_files(systemd_bless_boot_t)
+fs_rename_dos_files(systemd_bless_boot_t)
+fs_search_auto_mountpoints(systemd_bless_boot_t)
+
+# Queries the manager state over varlink (io.systemd.Manager.Describe)
+init_status(systemd_bless_boot_t)
+
+# The partition backing the ESP/XBOOTLDR is probed to verify it
+storage_raw_read_fixed_disk(systemd_bless_boot_t)
+
+udev_read_db(systemd_bless_boot_t)
+
+optional_policy(`
+	logging_send_syslog_msg(systemd_bless_boot_t)
+')
 
 #######################################
 #
