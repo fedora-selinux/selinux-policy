@@ -217,6 +217,8 @@ systemd_generator_template(systemd_bless_boot_generator)
 systemd_generator_template(systemd_bootc_generator)
 # clonesetup-generator
 systemd_generator_template(systemd_clonesetup_generator)
+# coreos-sshd-generator
+systemd_generator_template(systemd_coreos_sshd_generator)
 # cryptsetup-generator
 systemd_generator_template(systemd_cryptsetup_generator)
 # debug-generator
@@ -1511,6 +1513,18 @@ optional_policy(`
 
 ### clonesetup generator
 permissive systemd_clonesetup_generator_t;
+
+### coreos-sshd generator
+permissive systemd_coreos_sshd_generator_t;
+
+# all permissions required just for "sshd -G"
+allow systemd_coreos_sshd_generator_t self:capability setgid;
+allow systemd_coreos_sshd_generator_t self:netlink_route_socket r_netlink_socket_perms;
+allow systemd_coreos_sshd_generator_t self:udp_socket create_socket_perms;
+
+optional_policy(`
+	ssh_exec_sshd(systemd_coreos_sshd_generator_t)
+')
 
 ### cryptsetup generator
 #manage_dirs_pattern(systemd_cryptsetup_generator_t, systemd_fstab_generator_unit_file_t, systemd_fstab_generator_unit_file_t)
