@@ -346,6 +346,8 @@ systemd_domain_template(systemd_bless_boot)
 
 systemd_domain_template(systemd_report)
 
+systemd_domain_template(systemd_sysusers)
+
 # /run/varlink{,/registry}
 type systemd_varlink_t;
 files_pid_file(systemd_varlink_t)
@@ -2256,6 +2258,28 @@ corenet_tcp_connect_http_port(systemd_report_t)
 init_list_pid_dirs(systemd_report_t)
 
 permissive systemd_report_t;
+
+########################################
+#
+# systemd_sysusers local policy
+#
+
+# /etc/shadow and /etc/gshadow have mode 0000
+allow systemd_sysusers_t self:capability dac_read_search;
+
+kernel_dgram_send(systemd_sysusers_t)
+
+auth_manage_passwd(systemd_sysusers_t)
+auth_manage_shadow(systemd_sysusers_t)
+
+files_map_etc_files(systemd_sysusers_t)
+
+# credentials in /run/credentials/systemd-sysusers.service
+init_read_pid_files(systemd_sysusers_t)
+
+logging_send_audit_msgs(systemd_sysusers_t)
+
+systemd_read_nsresourced_sock_files(systemd_sysusers_t)
 
 #######################################
 #
